@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Tooltip } from '../shared/Tooltip';
 import { useChatStore } from '../../store/chat-store';
 import type { AiTab, AiProvider, ChatMessage } from '../../store/chat-store';
@@ -583,7 +584,7 @@ function TestConnectionButton({ testing, result, onTest, endpoint, guide }: {
           </div>
           <ol className="list-decimal list-inside space-y-1 text-slate-400">
             {guideContent.steps.map((step, i) => (
-              <li key={i} dangerouslySetInnerHTML={{ __html: step }} />
+              <li key={i}>{step}</li>
             ))}
           </ol>
           <p className="text-slate-500">{guideContent.note}</p>
@@ -681,18 +682,27 @@ function GuideStep({ n, children }: { n: number; children: React.ReactNode }) {
   );
 }
 
-type GuideContent = { icon: string; color: string; title: string; steps: string[]; note: string };
+// Steps are JSX rather than HTML strings, so nothing here is ever injected as raw markup.
+type GuideContent = { icon: string; color: string; title: string; steps: ReactNode[]; note: string };
+
+function GuideEm({ children }: { children: ReactNode }) {
+  return <strong style={{ color: '#cbd5e1' }}>{children}</strong>;
+}
+
+function GuideLink({ href, children }: { href: string; children: ReactNode }) {
+  return <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-accent)' }}>{children}</a>;
+}
 
 function getLocalGuideContent(): GuideContent {
   return {
     icon: 'computer', color: '#60a5fa', title: 'LM Studio Setup — Free, fully local',
     steps: [
-      'Download & install <a href="https://lmstudio.ai" target="_blank" rel="noopener" style="color:var(--color-accent)">LM Studio</a>',
-      'Search and download a model: <strong style="color:#cbd5e1">Qwen 2.5 Coder 7B Instruct</strong> (recommended)',
-      'Go to the <strong style="color:#cbd5e1">Local Server</strong> tab (icon on the left)',
-      'Enable <strong style="color:#cbd5e1">CORS</strong> in server settings (required for browser access)',
-      'Click <strong style="color:#cbd5e1">Start Server</strong> — it runs on port 1234 by default',
-      'Come back here and click <strong style="color:#cbd5e1">Test Connection</strong>',
+      <>Download & install <GuideLink href="https://lmstudio.ai">LM Studio</GuideLink></>,
+      <>Search and download a model: <GuideEm>Qwen 2.5 Coder 7B Instruct</GuideEm> (recommended)</>,
+      <>Go to the <GuideEm>Local Server</GuideEm> tab (icon on the left)</>,
+      <>Enable <GuideEm>CORS</GuideEm> in server settings (required for browser access)</>,
+      <>Click <GuideEm>Start Server</GuideEm> — it runs on port 1234 by default</>,
+      <>Come back here and click <GuideEm>Test Connection</GuideEm></>,
     ],
     note: 'No API key needed. Runs 100% on your machine, no data leaves your computer.',
   };
@@ -703,10 +713,10 @@ function getProviderGuideContent(endpoint: string): GuideContent | null {
     return {
       icon: 'bolt', color: '#34d399', title: 'Groq Setup — Free, no credit card',
       steps: [
-        'Go to <a href="https://console.groq.com" target="_blank" rel="noopener" style="color:var(--color-accent)">console.groq.com</a> and sign up',
-        'Click <strong style="color:#cbd5e1">API Keys</strong> in the left menu',
-        'Click <strong style="color:#cbd5e1">Create API Key</strong>, copy it',
-        'Paste it in the <strong style="color:#cbd5e1">API Key</strong> field above',
+        <>Go to <GuideLink href="https://console.groq.com">console.groq.com</GuideLink> and sign up</>,
+        <>Click <GuideEm>API Keys</GuideEm> in the left menu</>,
+        <>Click <GuideEm>Create API Key</GuideEm>, copy it</>,
+        <>Paste it in the <GuideEm>API Key</GuideEm> field above</>,
       ],
       note: 'Free tier: 30 requests/min, 70B model included',
     };
@@ -715,9 +725,9 @@ function getProviderGuideContent(endpoint: string): GuideContent | null {
     return {
       icon: 'hub', color: '#60a5fa', title: 'OpenRouter Setup',
       steps: [
-        'Go to <a href="https://openrouter.ai/keys" target="_blank" rel="noopener" style="color:var(--color-accent)">openrouter.ai/keys</a> and sign up',
-        'Click <strong style="color:#cbd5e1">Create Key</strong>, copy it',
-        'Paste it in the <strong style="color:#cbd5e1">API Key</strong> field above',
+        <>Go to <GuideLink href="https://openrouter.ai/keys">openrouter.ai/keys</GuideLink> and sign up</>,
+        <>Click <GuideEm>Create Key</GuideEm>, copy it</>,
+        <>Paste it in the <GuideEm>API Key</GuideEm> field above</>,
         'Add credits ($5 min) for paid models like Claude',
       ],
       note: 'Some free models available with rate limits',
@@ -727,9 +737,9 @@ function getProviderGuideContent(endpoint: string): GuideContent | null {
     return {
       icon: 'auto_awesome', color: '#4ade80', title: 'OpenAI Setup',
       steps: [
-        'Go to <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" style="color:var(--color-accent)">platform.openai.com/api-keys</a>',
-        'Click <strong style="color:#cbd5e1">Create new secret key</strong>, copy it',
-        'Paste it in the <strong style="color:#cbd5e1">API Key</strong> field above',
+        <>Go to <GuideLink href="https://platform.openai.com/api-keys">platform.openai.com/api-keys</GuideLink></>,
+        <>Click <GuideEm>Create new secret key</GuideEm>, copy it</>,
+        <>Paste it in the <GuideEm>API Key</GuideEm> field above</>,
       ],
       note: 'Requires billing setup, pay-per-use',
     };

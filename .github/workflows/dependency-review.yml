@@ -1,0 +1,23 @@
+name: Dependency Review
+
+# Fails a PR that adds or upgrades to a dependency with a known high or
+# critical advisory, so it is caught before merge instead of by a Dependabot
+# alert on main afterwards.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing here pushes, so the token is not left in .git for later steps.
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
