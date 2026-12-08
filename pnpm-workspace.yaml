@@ -9,8 +9,9 @@ allowBuilds:
 # in package.json, so they must live here). Each selector targets only the
 # vulnerable range. Drop a pin once `pnpm audit` stays clean without it.
 overrides:
-  dompurify@<3.4.17: ^3.4.17  # via jspdf, shipped to users (PDF export)
+  dompurify@<3.5.0: ^3.5.0  # via jspdf, shipped to users (PDF export); GHSA SAFE_FOR_TEMPLATES bypasses
   minimatch@<3.1.4: ^3.1.4
+  minimatch@>=11.0.6 <11.0.10: ^11.0.10  # proto key cache bypass, via eslint tooling
   brace-expansion@<1.1.21: ^1.1.21
   picomatch@<2.3.2: ^2.3.2
   undici@<8.12.2: ^8.12.2
