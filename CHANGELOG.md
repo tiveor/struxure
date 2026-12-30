@@ -1,37 +1,45 @@
 # Changelog
 
-## Unreleased
+## v0.6.0
 
-Design results change. **Re-run any steel model and any model with distributed
-loads.**
+Steel design checks were wrong in both directions, and some members were
+reported as passing when they should fail. **Re-run any steel model and any
+model with distributed loads from v0.5.0 or earlier.** This release also adds
+shear, weak-axis bending and HSS checks for steel, and a much faster solver.
 
 ### Results change
 
-- **Lateral-torsional buckling capacity of I-shapes was up to about 30
-  times too low** at common spans (Lb beyond Lp). Members reported as failing may now pass: the Portal Frame
-  template goes from D/C 4.85 to 0.32.
-- **Midspan forces are now checked.** The design checks only read the member
+- **Midspan forces are now checked (#127).** The design checks only read the member
   ends, so a single-element simple beam under a distributed load always passed,
   in steel and in concrete.
-- **HSS properties corrected** (off by up to 15%), along with W40x297 and
+- **Lateral-torsional buckling capacity of I-shapes was up to about 30 times
+  too low (#127)** at common spans (Lb beyond Lp). Members reported as failing
+  may now pass: the Portal Frame template goes from D/C 4.85 to 0.32.
+- **HSS properties corrected (#127)**, off by up to 15%, along with W40x297 and
   W21x68. The built-in templates now take their sections from the library.
-- **Force diagrams are drawn with the right sign and shape.** A cantilever
+- **Force diagrams are drawn with the right sign and shape (#127).** A cantilever
   showed twice its support moment at the free end.
 - The results bar and the stress heatmaps use the peak along each member, not
   the value at its first node.
 
 ### Changed
 
-- **The solver factors the stiffness matrix instead of inverting it.** A
+- **The solver factors the stiffness matrix instead of inverting it (#128).** A
   330-node frame goes from 5.2 s to 0.05 s, and 2,000 nodes solve in about 2 s.
   Results are the same to round-off.
-- **Unstable models say what is wrong**: the error names the node and the
+- **Unstable models say what is wrong (#128)**: the error names the node and the
   direction that is free to move, or the node that is not connected.
+
+### Security
+
+- **Vulnerable dev dependencies are patched (#126).** minimatch 11.0.25
+  (GHSA-p9q2-3w37-w9wr) and semver (GHSA-rfgr-cjwv-66j6). zustand moves to
+  5.1.0, plus the dev tooling.
 
 ### Added
 
-- AISC 360 shear (Chapter G), weak-axis flexure (F6), rectangular HSS (F7) and
-  round HSS (F8). Weak-axis bending is part of the interaction check.
+- **More AISC 360 checks (#127):** shear (Chapter G), weak-axis flexure (F6),
+  rectangular HSS (F7) and round HSS (F8). Weak-axis bending is part of the interaction check.
 - HSS12x12x1/2, HSS6x6x3/8 and HSS3x3x3/16 in the section library.
 - Steel sections without a shape or dimensions are marked indicative instead
   of being checked silently with assumed values.
