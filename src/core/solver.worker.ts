@@ -2,11 +2,12 @@
  * Web Worker for structural analysis solver.
  * Runs the full solve pipeline off the main thread.
  */
-import { Matrix, inverse } from 'ml-matrix';
 import type { StructuralModel, AnalysisResults } from './types';
-import { assembleGlobalSystem } from './assembler';
-import { applyBoundaryConditions } from './boundary-conditions';
-import { postProcess } from './post-processor';
+import { solveModel, type SolverPhase } from './solver';
+
+const PHASE_PROGRESS: Record<SolverPhase, number> = {
+  assembly: 0.2, boundaries: 0.4, solving: 0.6, postprocess: 0.8,
+};
 
 export type WorkerMessage =
   | { type: 'solve'; model: StructuralModel }
@@ -39,46 +40,9 @@ self.onmessage = (event: MessageEvent<WorkerMessage>) => {
 };
 
 function solvePipeline(model: StructuralModel) {
-  // Validate
-  if (model.nodes.length === 0) throw new Error('Model has no nodes');
-  if (model.elements.length === 0) throw new Error('Model has no elements');
-  if (model.supports.length === 0) throw new Error('Model has no supports');
-
-  // Step 1: Assembly
-  self.postMessage({ type: 'progress', step: 'assembly', progress: 0.2 } satisfies WorkerResponse);
-  const { K, F, nodeIndexMap, elementTransformations, elementLocalStiffness, totalDof } =
-    assembleGlobalSystem(model);
-
-  // Step 2: Boundary conditions
-  self.postMessage({ type: 'progress', step: 'boundaries', progress: 0.4 } satisfies WorkerResponse);
-  const { K_ff, F_f, freeDofs, restrainedDofs } = applyBoundaryConditions(
-    K, F, model.supports, nodeIndexMap, totalDof,
-  );
-
-  if (freeDofs.length === 0) {
-    throw new Error('All DOFs are restrained — no solution needed');
-  }
-
-  // Step 3: Solve
-  self.postMessage({ type: 'progress', step: 'solving', progress: 0.6 } satisfies WorkerResponse);
-  const u_f = inverse(K_ff).mmul(F_f);
-
-  // Step 4: Expand displacements
-  const u_full = Matrix.zeros(totalDof, 1);
-  for (let i = 0; i < freeDofs.length; i++) {
-    u_full.set(freeDofs[i], 0, u_f.get(i, 0));
-  }
-  const displacements: number[] = [];
-  for (let i = 0; i < totalDof; i++) {
-    displacements.push(u_full.get(i, 0));
-  }
-
-  // Step 5: Post-process
-  self.postMessage({ type: 'progress', step: 'postprocess', progress: 0.8 } satisfies WorkerResponse);
-  const results = postProcess(
-    model, displacements, K, F, nodeIndexMap,
-    elementTransformations, elementLocalStiffness, restrainedDofs,
-  );
+  const results = solveModel(model, (step) => {
+    self.postMessage({ type: 'progress', step, progress: PHASE_PROGRESS[step] } satisfies WorkerResponse);
+  });
 
   // Serialize Map objects for structured cloning
   const serializedResults = {

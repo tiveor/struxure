@@ -1,7 +1,7 @@
 /**
- * Upper bounds for files the user opens. Struxure recommends ~200 nodes, so
- * these sit two orders of magnitude above any real model: they only stop a
- * hostile or corrupt file from freezing or crashing the tab.
+ * Upper bounds for files the user opens. Struxure recommends a few hundred
+ * nodes, so these sit far above any real model: they only stop a hostile or
+ * corrupt file from freezing or crashing the tab.
  */
 export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 export const MAX_MODEL_NODES = 20_000;

@@ -4,6 +4,11 @@ import { DOF_PER_NODE } from './types';
 import { elementDofIndices } from './assembler';
 import { fixedEndForces } from './local-stiffness';
 
+/** Anything that can compute K · u: the dense matrix or a sum over elements. */
+export interface StiffnessOperator {
+  mmul(u: Matrix): Matrix;
+}
+
 /**
  * Post-process analysis results: compute reactions and internal forces.
  *
@@ -15,7 +20,7 @@ import { fixedEndForces } from './local-stiffness';
 export function postProcess(
   model: StructuralModel,
   displacements: number[],
-  K_global: Matrix,
+  K_global: StiffnessOperator,
   F_global: Matrix,
   nodeIndexMap: Map<string, number>,
   elementTransformations: Map<string, Matrix>,

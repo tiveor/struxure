@@ -50,7 +50,9 @@ read independently.
    stiffness matrix via `src/core/local-stiffness.ts` and rotates it into
    global coordinates via `src/core/transformation.ts`), apply boundary
    conditions (`src/core/boundary-conditions.ts`), solve `K_ff · u_f = F_f`
-   for the free-DOF displacements by matrix inversion (`ml-matrix`), then
+   for the free-DOF displacements with a skyline LDLᵀ factorization
+   (`src/core/linear-solver.ts`: reverse Cuthill-McKee node order, and an
+   error naming the node when the structure is a mechanism), then
    hand off to post-processing.
 
 6. **`src/core/post-processor.ts`** (`postProcess`) computes per-node

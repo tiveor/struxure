@@ -207,6 +207,7 @@ between the anchors is validated.
 | Area | Status |
 |---|---|
 | `solveModel` end-to-end (K·u = F, reactions, element forces) | Validated against analytical beam solutions |
+| Linear solver (`linear-solver.ts`) | Validated: equal to the dense inverse on a 3D frame to 1e-10, PL³/3EI on a cantilever of 200 elements, force equilibrium of a 960-node frame, and detection of mechanisms |
 | Internal force distribution along members (`section-forces.test.ts`) | Validated through `solveModel` against AISC Manual Table 3-23: simple beam and propped cantilever under a uniform load, cantilever with a tip load, and equality with the end forces at node J under a general load |
 | Local element stiffness matrix and fixed-end forces (`local-stiffness.ts`) | Validated against the closed-form space-frame element matrix, entry by entry, plus symmetry and the six rigid-body modes |
 | 3D transformation (`transformation.ts`) | Validated against the direction-cosine rotation matrix: identity along X, plane rotation about Z, beta rotation about local x, orthonormal and right-handed, block-diagonal 12x12. Vertical and near-vertical members keep local z = +Z in the XY plane (continuity from 80° to 90°) |
