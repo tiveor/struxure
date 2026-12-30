@@ -8,6 +8,7 @@ import { DOF_PER_NODE } from './types';
 import { localStiffnessMatrix, fixedEndForces, elementLength } from './local-stiffness';
 import { transformationMatrix12x12 } from './transformation';
 import { addSubMatrix } from './matrix-utils';
+import type { ElementStiffness } from './linear-solver';
 
 /** Map from node ID to sequential index */
 export function buildNodeIndexMap(nodes: StructuralNode[]): Map<string, number> {
@@ -38,16 +39,10 @@ export function elementDofIndices(
 }
 
 /**
- * Assemble the global stiffness matrix and force vector.
- *
- * Returns:
- * - K: global stiffness matrix (N x N)
- * - F: global force vector (N x 1)
- * - nodeIndexMap: mapping from node ID to index
- * - elementTransformations: T matrix per element (for post-processing)
- * - elementLocalStiffness: local K per element (for post-processing)
+ * Stiffness of every element in global axes, without building the global
+ * matrix, plus the load vector and what the post-processor needs.
  */
-export function assembleGlobalSystem(model: StructuralModel) {
+export function assembleElements(model: StructuralModel) {
   const { nodes, elements, materials, sections } = model;
 
   const nodeIndexMap = buildNodeIndexMap(nodes);
@@ -55,14 +50,11 @@ export function assembleGlobalSystem(model: StructuralModel) {
   const materialMap = new Map(materials.map((m) => [m.id, m]));
   const sectionMap = new Map(sections.map((s) => [s.id, s]));
 
-  const totalDof = nodes.length * DOF_PER_NODE;
-  const K = Matrix.zeros(totalDof, totalDof);
-
   // Storage for post-processing
   const elementTransformations = new Map<string, Matrix>();
   const elementLocalStiffness = new Map<string, Matrix>();
+  const elementStiffness: ElementStiffness[] = [];
 
-  // Assemble element contributions
   for (const elem of elements) {
     const nodeI = nodeMap.get(elem.nodeI)!;
     const nodeJ = nodeMap.get(elem.nodeJ)!;
@@ -79,25 +71,37 @@ export function assembleGlobalSystem(model: StructuralModel) {
 
     // Transform to global: Ke_global = Tᵀ · Ke_local · T
     const Ke_global = T.transpose().mmul(Ke_local).mmul(T);
-
-    // Get global DOF indices for this element
-    const dofs = elementDofIndices(elem, nodeIndexMap);
-
-    // Add to global stiffness matrix
-    addSubMatrix(K, Ke_global, dofs, dofs);
+    elementStiffness.push({
+      dofs: elementDofIndices(elem, nodeIndexMap),
+      k: Float64Array.from(Ke_global.to1DArray()),
+    });
   }
 
   // Equivalent nodal load vector (nodal loads plus member load equivalents)
   const F = assembleLoadVector(model, nodeIndexMap, elementTransformations);
 
   return {
-    K,
     F,
     nodeIndexMap,
     elementTransformations,
     elementLocalStiffness,
-    totalDof,
+    elementStiffness,
+    totalDof: nodes.length * DOF_PER_NODE,
   };
+}
+
+/**
+ * Assemble the dense global stiffness matrix K (N x N) along with everything
+ * `assembleElements` returns. The solver does not use the dense matrix; it is
+ * here to inspect and validate the assembly.
+ */
+export function assembleGlobalSystem(model: StructuralModel) {
+  const system = assembleElements(model);
+  const K = Matrix.zeros(system.totalDof, system.totalDof);
+  for (const { dofs, k } of system.elementStiffness) {
+    addSubMatrix(K, Matrix.from1DArray(12, 12, k), dofs, dofs);
+  }
+  return { K, ...system };
 }
 
 /**

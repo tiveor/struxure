@@ -178,7 +178,7 @@ Todos los eventos pasan por `track()` en `src/utils/analytics.ts`, que comprueba
 
 - Solo elementos tipo barra (frame 3D)
 - Analisis estatico lineal unicamente
-- ~200 nodos maximo recomendado
+- Unos cientos de nodos recomendados para una vista 3D fluida (el solver resuelve unos 2.000 en 2 segundos)
 - Sin analisis dinamico, modal ni P-Delta
 - El analisis se hace en kips, pulgadas y ksi. El selector metrico convierte entradas y salidas, los archivos guardados llevan una etiqueta de unidades, se incluyen aceros EN 10025 y hormigones metricos, y la biblioteca de secciones tiene perfiles AISC y EN (IPE, HEA, HEB)
 

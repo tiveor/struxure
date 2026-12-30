@@ -1,68 +1,78 @@
-import { Matrix, inverse } from 'ml-matrix';
+import { Matrix } from 'ml-matrix';
 import type { StructuralModel, AnalysisResults } from './types';
-import { assembleGlobalSystem } from './assembler';
-import { applyBoundaryConditions } from './boundary-conditions';
-import { postProcess } from './post-processor';
+import { assembleElements } from './assembler';
+import { getRestrainedDofs } from './boundary-conditions';
+import {
+  describeInstability, solveSparse, UnstableStructureError, type ElementStiffness,
+} from './linear-solver';
+import { postProcess, type StiffnessOperator } from './post-processor';
+
+export type SolverPhase = 'assembly' | 'boundaries' | 'solving' | 'postprocess';
+
+/** K · u as a sum over the elements, so the dense K is never built. */
+function stiffnessOperator(elements: readonly ElementStiffness[]): StiffnessOperator {
+  return {
+    mmul(u) {
+      const result = Matrix.zeros(u.rows, 1);
+      for (const { dofs, k } of elements) {
+        for (let r = 0; r < dofs.length; r++) {
+          let sum = 0;
+          for (let c = 0; c < dofs.length; c++) sum += k[r * dofs.length + c] * u.get(dofs[c], 0);
+          result.set(dofs[r], 0, result.get(dofs[r], 0) + sum);
+        }
+      }
+      return result;
+    },
+  };
+}
 
 /**
  * Run a full static linear analysis on the structural model.
  *
  * Pipeline:
- * 1. Assemble global stiffness matrix and force vector
- * 2. Apply boundary conditions
- * 3. Solve K_ff · u_f = F_f for free DOF displacements
- * 4. Expand to full displacement vector
- * 5. Post-process: reactions and internal forces
+ * 1. Element stiffness matrices in global axes, and the load vector
+ * 2. Restrained DOFs from the supports
+ * 3. Factor and solve K · u = F for the free DOFs
+ * 4. Post-process: reactions and internal forces
+ *
+ * The worker runs this same function; `onPhase` reports each step to it.
  */
-export function solveModel(model: StructuralModel): AnalysisResults {
+export function solveModel(
+  model: StructuralModel,
+  onPhase?: (phase: SolverPhase) => void,
+): AnalysisResults {
   // Validate model
   if (model.nodes.length === 0) throw new Error('Model has no nodes');
   if (model.elements.length === 0) throw new Error('Model has no elements');
   if (model.supports.length === 0) throw new Error('Model has no supports');
 
-  // Step 1: Assemble
+  onPhase?.('assembly');
   const {
-    K,
-    F,
-    nodeIndexMap,
-    elementTransformations,
-    elementLocalStiffness,
-    totalDof,
-  } = assembleGlobalSystem(model);
+    F, nodeIndexMap, elementTransformations, elementLocalStiffness, elementStiffness, totalDof,
+  } = assembleElements(model);
 
-  // Step 2: Apply boundary conditions
-  const { K_ff, F_f, freeDofs, restrainedDofs } = applyBoundaryConditions(
-    K,
-    F,
-    model.supports,
-    nodeIndexMap,
-    totalDof
-  );
-
-  // Step 3: Solve for free DOF displacements
-  if (freeDofs.length === 0) {
+  onPhase?.('boundaries');
+  const restrainedDofs = getRestrainedDofs(model.supports, nodeIndexMap);
+  if (restrainedDofs.size === totalDof) {
     throw new Error('All DOFs are restrained — no solution needed');
   }
 
-  const u_f = inverse(K_ff).mmul(F_f);
-
-  // Step 4: Expand to full displacement vector
-  const u_full = Matrix.zeros(totalDof, 1);
-  for (let i = 0; i < freeDofs.length; i++) {
-    u_full.set(freeDofs[i], 0, u_f.get(i, 0));
+  onPhase?.('solving');
+  let displacements: number[];
+  try {
+    displacements = Array.from(solveSparse(totalDof, elementStiffness, F.to1DArray(), restrainedDofs));
+  } catch (error) {
+    if (error instanceof UnstableStructureError) {
+      throw new Error(describeInstability(model, error.dof), { cause: error });
+    }
+    throw error;
   }
 
-  // Convert to plain array
-  const displacements: number[] = [];
-  for (let i = 0; i < totalDof; i++) {
-    displacements.push(u_full.get(i, 0));
-  }
-
-  // Step 5: Post-process
+  onPhase?.('postprocess');
   return postProcess(
     model,
     displacements,
-    K,
+    stiffnessOperator(elementStiffness),
     F,
     nodeIndexMap,
     elementTransformations,

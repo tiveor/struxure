@@ -178,7 +178,7 @@ All events go through `track()` in `src/utils/analytics.ts`, which checks `typeo
 
 - Bar-type (3D frame) elements only
 - Linear static analysis only
-- ~200 nodes recommended maximum
+- A few hundred nodes recommended for a smooth 3D view (the solver itself handles about 2,000 in 2 seconds)
 - No dynamic, modal, or P-Delta analysis
 - Analysis runs in kips, inches and ksi. The metric switch converts inputs and outputs, saved files carry a unit tag, EN 10025 steels and metric concrete grades are included, and the section library has AISC and EN (IPE, HEA, HEB) shapes
 

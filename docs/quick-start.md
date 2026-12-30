@@ -201,7 +201,7 @@ pnpm preview      # Preview of the production build
 
 - Bar-type elements only (3D frame) — no shells or plates
 - Linear static analysis only
-- Recommended maximum: ~200 nodes (browser performance)
+- Recommended: up to a few hundred nodes, for a smooth 3D view
 - No dynamic, modal, or P-Delta analysis
 - Models are analyzed in kips, inches and ksi. The metric switch converts
   inputs and outputs, saved files carry a unit tag, and the libraries include

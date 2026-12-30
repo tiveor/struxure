@@ -20,6 +20,14 @@ loads.**
 - The results bar and the stress heatmaps use the peak along each member, not
   the value at its first node.
 
+### Changed
+
+- **The solver factors the stiffness matrix instead of inverting it.** A
+  330-node frame goes from 5.2 s to 0.05 s, and 2,000 nodes solve in about 2 s.
+  Results are the same to round-off.
+- **Unstable models say what is wrong**: the error names the node and the
+  direction that is free to move, or the node that is not connected.
+
 ### Added
 
 - AISC 360 shear (Chapter G), weak-axis flexure (F6), rectangular HSS (F7) and
