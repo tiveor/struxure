@@ -5,6 +5,8 @@ import { useModelStore } from '../../store/model-store';
 import { useResultsStore } from '../../store/results-store';
 import { useUIStore } from '../../store/ui-store';
 import { sectionToShape } from './section-to-shape';
+import { elementLength } from '../../core/local-stiffness';
+import { totalMemberLoad } from '../../core/internal-forces-distribution';
 import { memberOrientation } from './member-orientation';
 import { getElementHeatmapValue } from './heatmap-value';
 import { getSchemeColor, normalizeValue, getDesignColor } from '../../utils/color-ramp';
@@ -18,6 +20,7 @@ export function ElementMesh({ element, viewMode }: ElementMeshProps) {
   const nodes = useModelStore((s) => s.nodes);
   const sections = useModelStore((s) => s.sections);
   const materials = useModelStore((s) => s.materials);
+  const distributedLoads = useModelStore((s) => s.distributedLoads);
   const selectedElementId = useUIStore((s) => s.selectedElementId);
   const selectElement = useUIStore((s) => s.selectElement);
   const designResults = useResultsStore((s) => s.designResults);
@@ -93,15 +96,21 @@ export function ElementMesh({ element, viewMode }: ElementMeshProps) {
       analysisResults, designResults,
       element.nodeI, element.nodeJ,
       section?.A ?? 1, section?.Sx ?? 1,
+      totalMemberLoad(distributedLoads, element.id),
+      elementLength(nodeI, nodeJ),
     );
     if (value !== null) {
       // Get global min/max from all elements for normalization
+      const nodeMap = new Map(nodes.map((n) => [n.id, n]));
       const allValues = useModelStore.getState().elements
         .map((e) => {
           const sec = sections.find((s) => s.id === e.sectionId);
+          const eI = nodeMap.get(e.nodeI);
+          const eJ = nodeMap.get(e.nodeJ);
           return getElementHeatmapValue(
             e.id, heatmapVariable, analysisResults, designResults,
             e.nodeI, e.nodeJ, sec?.A ?? 1, sec?.Sx ?? 1,
+            totalMemberLoad(distributedLoads, e.id), eI && eJ ? elementLength(eI, eJ) : 0,
           );
         })
         .filter((v): v is number => v !== null);

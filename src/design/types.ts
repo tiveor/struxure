@@ -21,7 +21,9 @@ export interface SteelDesignResult extends DesignCheckResult {
   details: {
     tensionRatio: number;
     compressionRatio: number;
-    flexureRatio: number;
+    flexureRatio: number;   // strong axis (Mz)
+    flexureRatioY: number;  // weak axis (My)
+    shearRatio: number;     // larger of the two shear directions
     combinedRatio: number;
     governingCheck: number;
   };

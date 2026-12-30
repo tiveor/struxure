@@ -13,7 +13,7 @@ The current feature set (see [README.md](README.md) and [CHANGELOG.md](CHANGELOG
 - DXF import and IFC (BIM) import/export
 - Linear static [analysis](README.md#analysis) via the direct stiffness method, running in a cancellable Web Worker so the UI stays responsive
 - [Visualization](README.md#visualization): 3D force diagrams, D/C ratio and stress heatmaps, animated deformed shapes, extruded 3D section rendering
-- [Design checks](README.md#design-checks): AISC 360 (tension, compression, flexure, combined P-M) and ACI 318 (beam flexure, shear, columns)
+- [Design checks](README.md#design-checks): AISC 360 (tension, compression, flexure about both axes, shear, combined P-M, with HSS and pipe provisions) and ACI 318 (beam flexure, shear, columns)
 - JSON/CSV [export](README.md#export) and PDF report generation
 - An AI Assistant that generates models from natural-language descriptions, against a local (LM Studio) or online (OpenAI-compatible) LLM — see [docs/ai-assistant.md](docs/ai-assistant.md)
 - Imperial/metric display unit switcher, multiple UI themes, and PWA installability
@@ -21,7 +21,7 @@ The current feature set (see [README.md](README.md) and [CHANGELOG.md](CHANGELOG
 ## Next
 
 - Timoshenko (shear-deformable) beam formulation, for short or deep members where Euler-Bernoulli assumptions break down
-- Broader AISC 360 chapter coverage in the design checks (shear, HSS-specific provisions)
+- Slender-element compression (AISC 360 E7), the Cb factor, and user-defined unbraced lengths and K factors
 - A sparse, factorization-based solver to replace the current dense matrix inversion, raising the practical node-count ceiling
 - Expanded automated test coverage against textbook and benchmark solutions
 

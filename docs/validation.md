@@ -31,12 +31,17 @@ inferred by feeding in a demand and reading the ratio back.
 | AISC 360 Ch. D — tension yielding | AISC Manual (15th ed.) Table 5-1: W12x26, Fy 50 → φPn = 344 kips | Validated |
 | AISC 360 Ch. E — compression | AISC Manual Table 4-1: W10x49, KL = 14 ft → φcPn = 471 kips; both Eq. E3-2 and E3-3 branches | Validated |
 | AISC 360 Ch. F — flexure | AISC Manual Table 3-2: W18x50, Fy 50 → φbMp = 379 kip-ft, Lp = 5.83 ft | Validated at Lb ≤ Lp |
-| AISC 360 Ch. F — LTB beyond Lp | — | Self-consistent (monotonic decrease, capped at Mp) |
+| AISC 360 Ch. F — lateral-torsional buckling (F2) | AISC Manual Table 3-2: W18x50 Lp = 5.83 ft, Lr = 16.9 ft, φMrx = 233 kip-ft; W12x26 Lr = 14.9 ft. Both branches worked by hand: W18x50 φMn = 324.3 kip-ft at 10 ft and 180.2 kip-ft at 20 ft. Cb = 1.0 | Validated, see the fixed defect below |
+| AISC 360 Ch. F — weak-axis flexure (F6) | Hand calcs for W12x26 (Fy Zy) and W14x90 (Eq. F6-2) | Validated against the equations |
+| AISC 360 Ch. F — rectangular HSS (F7) | Hand calcs for yielding, Eq. F7-2 and Eq. F7-10. Slender walls use a reduced section and are flagged indicative | Validated against the equations |
+| AISC 360 Ch. F — round HSS and pipe (F8) | Hand calc of Eq. F8-2 | Validated against the equation |
+| AISC 360 Ch. G — shear | AISC Manual Table 3-2: φVnx = 192 kips for W18x50 and 84.2 kips for W12x26; hand calcs for G2.1 with a slender web, G4 (HSS) and G6 (weak axis) | Validated |
 | AISC 360 Ch. F — flange local buckling, noncompact flange (Eq. F3-1) | AISC Manual Table 3-2: W14x90, Fy 50 (bf/2tf = 10.2 > λpf = 9.15) → φbMpx = 574 kip-ft; HEA 300 at Fy = 345 MPa worked by hand in SI → φMn = 413.1 kN-m | Validated |
 | AISC 360 Ch. F — flange local buckling, slender flange (Eq. F3-2) | Hand calc with kc = 4/√(h/tw) | Validated against the equation only |
 | AISC 360 Ch. F — noncompact or slender web (F4/F5) | Not implemented; such results are flagged indicative | — |
 | AISC 360 Ch. H — P-M interaction | Eq. H1-1a / H1-1b, including the Pr/Pc = 0.2 switch | Validated |
 | AISC 360 — axial sign from the analysis (`design-runner.ts`) | End to end through `solveModel` + `runDesign`: a W12x26 cantilever column in compression (Sec. E3, hand worked, φPn = 177.0 kips) and in tension (Eq. D2-1, 344 kips), a bar with an axial member load in tension at one end and compression at the other, and a two-bar truss with one member in each | Validated, see the fixed defect below |
+| Design demands along the member (`design-runner.ts`) | A 20 ft simple beam as one element: M = wL²/8 at midspan, V = wL/2, for steel and concrete; weak-axis bending under a lateral load | Validated, see the fixed defect below |
 | ACI 318 — beam flexure | ACI 318-19 §22.2 Whitney block and §9.6.1.2 minimum steel, worked by hand for a 12x24 with f'c = 4 ksi | Validated |
 | ACI 318 — beam shear | ACI 318-19 Eq. 22.5.5.1 (Vc) and §22.5.1.2 (Vs limit) | Validated |
 | ACI 318 — columns with reinforcement, P-M interaction | Strain compatibility per ACI 318-19 22.2 (Whitney block, β1 per Table 22.2.2.4.3, εcu = 0.003, Es = 29000 ksi), φ per Table 21.2.2, Pn,max = 0.80 Po (22.4.2.1). Two hand calculations reproduced in full in the test: 16x16 with 8 #8, f'c = 4 ksi (Po = 1228.1 kips, φPn,max = 638.6 kips, balanced φPn = 237.8 kips / φMn = 2118.7 kip-in, pure bending φMn = 2043.2 kip-in, φPnt = 341.3 kips) and 12x20 with 6 #9, f'c = 5 ksi (β1 = 0.80; Po = 1354.5 kips, balanced Pn = 411.3 kips / Mn = 5103.1 kip-in, pure bending φMn = 2585.9 kip-in, φPnt = 324 kips) | Validated |
@@ -89,6 +94,53 @@ Eq. F3-2 for a slender one. Before this, the capacity of these sections was
 slender web would need F4 or F5, which are not implemented, so such a result
 is marked indicative with the reason shown next to the ratio. The web ratio
 uses h = d - 2tf, which slightly overstates it.
+
+### Fixed: lateral-torsional buckling capacity was far too low
+
+`rts` was computed as `1.5 √(√Iy / Sx)` instead of `√(Iy ho / 2Sx)`, which is
+not even dimensionally consistent, `Lr` used d/2 for ho, and the elastic
+branch dropped the torsion term of Eq. F2-4. For a W18x50 this gave Lr = 3.8 ft
+(16.9 ft in the Manual), and φMn = 21 kip-ft at Lb = 10 ft where F2 gives 324.
+Every I-shaped member with Lb > Lp was affected, always on the safe side: the
+Portal Frame template reported D/C = 4.85 and now reports 0.32. The check was
+listed here as self-consistent only. It decreased monotonically and was
+continuous enough to pass those tests, with a magnitude nobody had pinned.
+
+### Fixed: forces between the ends of a member were not checked
+
+The design runner read the end forces only. A simply supported beam modelled
+as one element with a distributed load has no moment at its ends, so it
+reported **D/C = 0 and PASS under any load**, in steel and in concrete. Steel
+members were also not checked for weak-axis bending or shear. The runner now
+evaluates the internal forces at both ends and at every point of zero shear,
+which is exact for uniform loads. **Any model with distributed loads should be
+re-run.** Members loaded only at their nodes were not affected by this one.
+
+The force diagrams in the 3D view had a related defect: the solver's end
+forces were drawn as internal forces without changing sign, so a cantilever
+under a tip load showed 2PL at the free end instead of zero. Diagrams, design
+checks, the results bar and the stress heatmap now share one function
+(`src/core/internal-forces-distribution.ts`).
+
+### Fixed: HSS and two W-shape table entries
+
+The rectangular HSS properties were off by up to 15% (HSS8x4x1/2: Zy +12%,
+J +15%), mostly on the unsafe side. They are now derived from the dimensions
+with the Manual's corner radii, which reproduces Table 1-12 to within 1% for
+the four shapes checked. W40x297 (Ix, Sx, Zx, rx) and W21x68 (Iy, Sy, Zy, ry)
+did not match their own dimensions and were corrected. A test now compares
+every W-shape with the properties of its three plates.
+
+### Known limits of the steel check
+
+- K = 1.0 and Lb = the element length. A member split into several elements
+  is checked with the length of each piece, so give the analysis one element
+  per unbraced length.
+- Cb = 1.0, conservative when the moment varies along the member.
+- Slender elements in compression (E7) are not reduced. Deep W-shapes whose
+  web exceeds 1.49√(E/Fy) are slightly unconservative in pure compression.
+- Peak axial force, moments and shear are combined even when they occur at
+  different points of the member, which is conservative.
 
 ### Fixed: compressed steel members were checked in tension
 
@@ -155,7 +207,7 @@ between the anchors is validated.
 | Area | Status |
 |---|---|
 | `solveModel` end-to-end (K·u = F, reactions, element forces) | Validated against analytical beam solutions |
-| Internal force distribution along members | Self-consistent |
+| Internal force distribution along members (`section-forces.test.ts`) | Validated through `solveModel` against AISC Manual Table 3-23: simple beam and propped cantilever under a uniform load, cantilever with a tip load, and equality with the end forces at node J under a general load |
 | Local element stiffness matrix and fixed-end forces (`local-stiffness.ts`) | Validated against the closed-form space-frame element matrix, entry by entry, plus symmetry and the six rigid-body modes |
 | 3D transformation (`transformation.ts`) | Validated against the direction-cosine rotation matrix: identity along X, plane rotation about Z, beta rotation about local x, orthonormal and right-handed, block-diagonal 12x12. Vertical and near-vertical members keep local z = +Z in the XY plane (continuity from 80° to 90°) |
 | Vertical members (`vertical-members.test.ts`) | Validated through `solveModel` against AISC Manual Table 3-23 case 22: a vertical cantilever bends in plane about Ix (P L³/3EIx) and out of plane about Iy, beta = 90 swaps them, tilts from 80° to 90° all give P L³/3EIx, and a fixed-base portal with a rigid girder sways P h³/24EIx with base shears P/2 and end moments P h/4 |

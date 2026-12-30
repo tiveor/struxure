@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+Design results change. **Re-run any steel model and any model with distributed
+loads.**
+
+### Results change
+
+- **Lateral-torsional buckling capacity of I-shapes was up to about 30
+  times too low** at common spans (Lb beyond Lp). Members reported as failing may now pass: the Portal Frame
+  template goes from D/C 4.85 to 0.32.
+- **Midspan forces are now checked.** The design checks only read the member
+  ends, so a single-element simple beam under a distributed load always passed,
+  in steel and in concrete.
+- **HSS properties corrected** (off by up to 15%), along with W40x297 and
+  W21x68. The built-in templates now take their sections from the library.
+- **Force diagrams are drawn with the right sign and shape.** A cantilever
+  showed twice its support moment at the free end.
+- The results bar and the stress heatmaps use the peak along each member, not
+  the value at its first node.
+
+### Added
+
+- AISC 360 shear (Chapter G), weak-axis flexure (F6), rectangular HSS (F7) and
+  round HSS (F8). Weak-axis bending is part of the interaction check.
+- HSS12x12x1/2, HSS6x6x3/8 and HSS3x3x3/16 in the section library.
+- Steel sections without a shape or dimensions are marked indicative instead
+  of being checked silently with assumed values.
+
 ## v0.5.0
 
 A maintenance release. No analysis or design results change, so models from

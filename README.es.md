@@ -58,7 +58,7 @@ verificaciones estan contrastadas contra tablas publicadas y cuales no.
 | Diagramas de momento con valores, a escala ajustable | Renderizado de secciones 3D extruidas |
 
 ### Verificacion de Diseno
-- **AISC 360 (Acero)** — Tension (Cap. D), Compresion (Cap. E), Flexion (Cap. F), Interaccion P-M (Cap. H)
+- **AISC 360 (Acero)** — Tension (Cap. D), Compresion (Cap. E), Flexion en ambos ejes (Cap. F, con pandeo lateral-torsional y local, HSS y tubo), Corte (Cap. G), Interaccion P-M (Cap. H)
 - **ACI 318 (Concreto)** — Flexion en vigas (Whitney), Cortante (Vc + Vs), Columnas (diagrama P-M simplificado)
 - **Visualizacion ratio D/C** — Elementos coloreados por demanda/capacidad
 

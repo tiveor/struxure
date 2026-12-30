@@ -33,8 +33,49 @@ function w(name: string, d: number, bf: number, tf: number, tw: number, A: numbe
   return { name, type: 'W', d, bf, tf, tw, A, Ix, Iy, Sx, Sy, Zx, Zy, rx, ry, J, weight };
 }
 
-function hss(name: string, d: number, bf: number, tw: number, A: number, Ix: number, Iy: number, Sx: number, Sy: number, Zx: number, Zy: number, rx: number, ry: number, J: number, weight: number): AISCSection {
-  return { name, type: 'HSS', d, bf, tf: tw, tw, A, Ix, Iy, Sx, Sy, Zx, Zy, rx, ry, J, weight };
+/** Four significant figures, the precision the Manual tables are printed in. */
+const round4 = (value: number): number => Number(value.toPrecision(4));
+
+/** Area, second moment and plastic modulus of a solid H x B rectangle with corner radius r. */
+function roundedRectangle(H: number, B: number, r: number): { A: number; I: number; Z: number } {
+  // The spandrel cut from each corner: area, centroid from the outer edges,
+  // and second moment about its own centroid.
+  const a = r * r * (1 - Math.PI / 4);
+  const c = (r * (10 - 3 * Math.PI)) / (12 - 3 * Math.PI);
+  const own = r ** 4 * (1 / 3 - Math.PI / 16) - a * c * c;
+  return {
+    A: B * H - 4 * a,
+    I: (B * H ** 3) / 12 - 4 * (own + a * (H / 2 - c) ** 2),
+    Z: (B * H * H) / 4 - 4 * a * (H / 2 - c),
+  };
+}
+
+/**
+ * Rectangular HSS from its outside depth, width and design wall thickness
+ * (0.93 of nominal). Properties are derived with outside corner radii of 2t
+ * and inside radii of t, the convention of the AISC Manual tables, which this
+ * reproduces to within 1%. J uses the thin-walled closed tube formula on the
+ * mid-line, with a mid-line corner radius of 1.5t.
+ */
+function hss(name: string, d: number, bf: number, t: number, weight: number): AISCSection {
+  const about = (H: number, B: number) => {
+    const outer = roundedRectangle(H, B, 2 * t);
+    const inner = roundedRectangle(H - 2 * t, B - 2 * t, t);
+    const A = outer.A - inner.A;
+    const I = outer.I - inner.I;
+    return { A, I, S: I / (H / 2), Z: outer.Z - inner.Z, r: Math.sqrt(I / A) };
+  };
+  const x = about(d, bf);
+  const y = about(bf, d);
+  const cornerRadius = 1.5 * t;
+  const enclosed = (bf - t) * (d - t) - cornerRadius ** 2 * (4 - Math.PI);
+  const perimeter = 2 * (bf - t + (d - t)) - 2 * cornerRadius * (4 - Math.PI);
+  const J = (4 * enclosed * enclosed * t) / perimeter;
+  return {
+    name, type: 'HSS', d, bf, tf: t, tw: t,
+    A: round4(x.A), Ix: round4(x.I), Iy: round4(y.I), Sx: round4(x.S), Sy: round4(y.S),
+    Zx: round4(x.Z), Zy: round4(y.Z), rx: round4(x.r), ry: round4(y.r), J: round4(J), weight,
+  };
 }
 
 export const AISC_SECTIONS: AISCSection[] = [
@@ -43,7 +84,7 @@ export const AISC_SECTIONS: AISCSection[] = [
   w('W44x290', 43.6, 15.8, 1.58, 0.865, 85.4, 27000, 1040, 1240, 132, 1410, 205, 17.8, 3.49, 50.9, 290),
   w('W44x230', 42.9, 15.8, 1.22, 0.710, 67.8, 20800, 796, 971, 101, 1100, 157, 17.5, 3.43, 24.9, 230),
   // ─── W40 ───
-  w('W40x297', 39.8, 15.8, 1.65, 0.930, 87.3, 20500, 1090, 1030, 138, 1170, 213, 15.3, 3.54, 60.4, 297),
+  w('W40x297', 39.8, 15.8, 1.65, 0.930, 87.3, 23200, 1090, 1170, 138, 1330, 213, 16.3, 3.54, 60.4, 297),
   w('W40x199', 38.7, 15.8, 1.07, 0.650, 58.8, 14900, 695, 770, 88.2, 869, 137, 15.9, 3.44, 18.1, 199),
   w('W40x149', 38.2, 11.8, 0.830, 0.630, 43.8, 9800, 229, 513, 38.8, 598, 60.1, 15.0, 2.29, 9.36, 149),
   // ─── W36 ───
@@ -73,7 +114,7 @@ export const AISC_SECTIONS: AISCSection[] = [
   // ─── W21 ───
   w('W21x147', 22.1, 12.5, 1.15, 0.720, 43.2, 3630, 376, 329, 60.1, 373, 92.7, 9.17, 2.95, 15.4, 147),
   w('W21x101', 21.4, 12.3, 0.800, 0.500, 29.8, 2420, 248, 227, 40.3, 253, 62.0, 9.02, 2.89, 5.21, 101),
-  w('W21x68', 21.1, 8.27, 0.685, 0.430, 20.0, 1480, 60.4, 140, 14.6, 160, 22.5, 8.60, 1.74, 2.45, 68),
+  w('W21x68', 21.1, 8.27, 0.685, 0.430, 20.0, 1480, 64.7, 140, 15.7, 160, 24.4, 8.60, 1.80, 2.45, 68),
   w('W21x50', 20.8, 6.53, 0.535, 0.380, 14.7, 984, 24.9, 94.5, 7.64, 110, 12.2, 8.18, 1.30, 1.14, 50),
   w('W21x44', 20.7, 6.50, 0.450, 0.350, 13.0, 843, 20.7, 81.6, 6.37, 95.4, 10.2, 8.06, 1.26, 0.770, 44),
   // ─── W18 ───
@@ -143,15 +184,18 @@ export const AISC_SECTIONS: AISCSection[] = [
   w('W6x12', 6.03, 4.00, 0.280, 0.230, 3.55, 22.1, 2.99, 7.31, 1.50, 8.30, 2.32, 2.49, 0.918, 0.0903, 12),
   w('W6x9', 5.90, 3.94, 0.215, 0.170, 2.68, 16.4, 2.20, 5.56, 1.11, 6.23, 1.72, 2.47, 0.905, 0.0405, 9),
   // ─── HSS Rectangular ───
-  hss('HSS12x8x1/2', 12.0, 8.0, 0.465, 16.4, 305, 163, 50.8, 40.8, 62.0, 49.4, 4.31, 3.15, 353, 55.7),
-  hss('HSS10x6x1/2', 10.0, 6.0, 0.465, 13.4, 166, 77.1, 33.2, 25.7, 41.3, 30.9, 3.52, 2.40, 185, 45.6),
-  hss('HSS10x6x3/8', 10.0, 6.0, 0.349, 10.4, 134, 63.0, 26.7, 21.0, 32.8, 25.1, 3.59, 2.46, 151, 35.1),
-  hss('HSS8x8x1/2', 8.0, 8.0, 0.465, 13.4, 131, 131, 32.8, 32.8, 39.6, 39.6, 3.13, 3.13, 206, 45.6),
-  hss('HSS8x6x1/2', 8.0, 6.0, 0.465, 11.7, 103, 64.7, 25.8, 21.6, 31.8, 26.1, 2.97, 2.35, 127, 39.8),
-  hss('HSS8x4x1/2', 8.0, 4.0, 0.465, 10.1, 75.7, 25.6, 18.9, 12.8, 24.3, 16.0, 2.74, 1.59, 70.4, 34.2),
-  hss('HSS6x6x1/2', 6.0, 6.0, 0.465, 9.74, 50.5, 50.5, 16.8, 16.8, 20.9, 20.9, 2.28, 2.28, 80.3, 33.1),
-  hss('HSS6x4x3/8', 6.0, 4.0, 0.349, 6.18, 26.3, 13.7, 8.76, 6.85, 10.9, 8.31, 2.06, 1.49, 30.2, 21.0),
-  hss('HSS4x4x1/4', 4.0, 4.0, 0.233, 3.37, 8.22, 8.22, 4.11, 4.11, 4.98, 4.98, 1.56, 1.56, 13.4, 11.4),
+  hss('HSS12x12x1/2', 12.0, 12.0, 0.465, 76.1),
+  hss('HSS12x8x1/2', 12.0, 8.0, 0.465, 55.7),
+  hss('HSS10x6x1/2', 10.0, 6.0, 0.465, 45.6),
+  hss('HSS10x6x3/8', 10.0, 6.0, 0.349, 35.1),
+  hss('HSS8x8x1/2', 8.0, 8.0, 0.465, 45.6),
+  hss('HSS8x6x1/2', 8.0, 6.0, 0.465, 39.8),
+  hss('HSS8x4x1/2', 8.0, 4.0, 0.465, 34.2),
+  hss('HSS6x6x1/2', 6.0, 6.0, 0.465, 33.1),
+  hss('HSS6x6x3/8', 6.0, 6.0, 0.349, 27.5),
+  hss('HSS6x4x3/8', 6.0, 4.0, 0.349, 21.0),
+  hss('HSS4x4x1/4', 4.0, 4.0, 0.233, 11.4),
+  hss('HSS3x3x3/16', 3.0, 3.0, 0.174, 6.87),
 ];
 
 /**
@@ -200,4 +244,11 @@ export function aiscToSection(aisc: AISCSection): Section {
     section.h = aisc.d;
   }
   return section;
+}
+
+/** A library section by name, as the app's Section. Throws on an unknown name. */
+export function librarySection(name: string): Section {
+  const found = AISC_SECTIONS.find((s) => s.name === name);
+  if (!found) throw new Error(`Unknown AISC section: ${name}`);
+  return aiscToSection(found);
 }
