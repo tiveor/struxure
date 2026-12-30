@@ -58,7 +58,7 @@ verified against published tables and which are not.
 | Moment diagrams with values, at adjustable scale | Extruded 3D section rendering |
 
 ### Design Checks
-- **AISC 360 (Steel)** — Tension (Ch. D), Compression (Ch. E), Flexure (Ch. F, including flange local buckling of noncompact I-shapes), Combined P-M interaction (Ch. H)
+- **AISC 360 (Steel)** — Tension (Ch. D), Compression (Ch. E), Flexure about both axes (Ch. F, including lateral-torsional and flange local buckling, HSS and pipe), Shear (Ch. G), Combined P-M interaction (Ch. H)
 - **ACI 318 (Concrete)** — Beam flexure (Whitney block), Shear (Vc + Vs), Columns (strain-compatibility P-M interaction from the section's bars, or an indicative 1% screening estimate when no bars are defined)
 - **D/C ratio visualization** — Elements color-coded by demand/capacity ratio
 

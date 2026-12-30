@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { solveModel } from '../../core/solver';
 import type { StructuralModel, Support, NodalLoad, Material, Section } from '../../core/types';
 import { runDesign } from '../design-runner';
+import { designConcreteElement } from '../aci318';
 import type { SteelDesignResult } from '../types';
 
 /**
@@ -180,5 +181,50 @@ describe('runDesign: steel axial sign convention', () => {
     expect(ab.details.compressionRatio).toBeCloseTo(0, 10);
     expect(cb.details.compressionRatio).toBeCloseTo(N / phiPnDiagonal, 2); // 0.372
     expect(cb.details.tensionRatio).toBeCloseTo(0, 10);
+  });
+});
+
+describe('runDesign: forces between the ends of a member', () => {
+  const span = (support: Support, load: { wy: number; wz: number }, material = A992, section = W12x26): StructuralModel => ({
+    nodes: [{ id: 'A', x: 0, y: 0, z: 0 }, { id: 'B', x: 240, y: 0, z: 0 }],
+    elements: [{ ...element('E1', 'A', 'B'), sectionId: section.id }],
+    materials: [{ ...material, id: 'steel' }],
+    sections: [section],
+    supports: [{ ...support, nodeId: 'A' }, { ...support, nodeId: 'B' }],
+    nodalLoads: [],
+    distributedLoads: [{ id: 'w', elementId: 'E1', wx: 0, ...load }],
+  });
+
+  it('checks the midspan moment of a simple beam modelled as one element', () => {
+    // w = 0.1 kip/in, L = 240 in: M = wL^2/8 = 720 kip-in at midspan and zero
+    // at both ends, V = wL/2 = 12 kips. W12x26 at Lb = 20 ft > Lr = 14.9 ft:
+    //   ho = 11.82, rts^2 = 17.3*11.82/(2*33.4) = 3.061, (Lb/rts)^2 = 18816
+    //   Fcr = pi^2*29000/18816*sqrt(1 + 0.078*(0.3/(33.4*11.82))*18816) = 22.10 ksi
+    //   phi*Mn = 0.9*22.10*33.4 = 664.2 kip-in, D/C = 1.084
+    const r = steelResult(span(pin('A'), { wy: -0.1, wz: 0 }), 'E1');
+    expect(r.details.flexureRatio).toBeCloseTo(720 / 664.2, 2);
+    expect(r.details.shearRatio).toBeCloseTo(12 / 84.18, 4);
+    expect(r.status).toBe('fail');
+  });
+
+  it('checks weak-axis bending and adds it to the interaction', () => {
+    // Free to rotate about y at both ends, w = 0.02 kip/in along local z:
+    // My = 0.02*240^2/8 = 144 kip-in, phi*Mny = 0.9*50*8.17 = 367.65 kip-in
+    const support: Support = { nodeId: '', dx: true, dy: true, dz: true, rx: true, ry: false, rz: true };
+    const r = steelResult(span(support, { wy: 0, wz: 0.02 }), 'E1');
+    expect(r.details.flexureRatioY).toBeCloseTo(144 / 367.65, 4);
+    expect(r.details.combinedRatio).toBeCloseTo(144 / 367.65, 4);
+  });
+
+  it('checks the midspan moment of a concrete beam', () => {
+    const concrete: Material = { id: 'c', name: 'C4', type: 'concrete', E: 3605, G: 1500, density: 0, fc: 4 };
+    const rect: Section = { id: 'R', name: 'R12x24', shape: 'rect', A: 288, Ix: 13824, Iy: 3456, J: 9000, b: 12, h: 24 };
+    const model = span(pin('A'), { wy: -0.1, wz: 0 }, concrete, rect);
+    const [r] = runDesign(model, solveModel(model));
+    // Mu = 720 kip-in by equilibrium; the same demand checked directly.
+    const direct = designConcreteElement('E1', 0, 12, 720, concrete, rect);
+    expect((r.details as { AsRequired: number }).AsRequired).toBeGreaterThan(0);
+    expect((r.details as { AsRequired: number }).AsRequired)
+      .toBeCloseTo((direct.details as { AsRequired: number }).AsRequired, 6);
   });
 });

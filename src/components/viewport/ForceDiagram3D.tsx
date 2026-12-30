@@ -5,10 +5,10 @@ import { useModelStore } from '../../store/model-store';
 import { useResultsStore } from '../../store/results-store';
 import { useUIStore } from '../../store/ui-store';
 import {
-  getInternalForcesDistribution,
+  getElementDiagram,
   getMaxAbsValue,
+  totalMemberLoad,
 } from '../../core/internal-forces-distribution';
-import type { ElementEndForces } from '../../core/internal-forces-distribution';
 import type { DiagramType } from '../../store/ui-store';
 import type { UnitSystem } from '../../utils/units';
 import { formatDiagramPeak } from './diagram-labels';
@@ -65,24 +65,12 @@ export function ForceDiagram3D() {
       const L = start.distanceTo(end);
       if (L < 0.001) continue;
 
-      // Extract end forces: [N, V2, V3, T, M2, M3]. startForces[0] is the force
-      // node I exerts on the element along local x (positive = compression),
-      // so the internal axial force, positive = tension, is its negative.
-      const endForces: ElementEndForces = {
-        Ni: -forces.startForces[0],
-        V2i: forces.startForces[1],
-        M3i: forces.startForces[5],
-      };
-
-      const dl = distributedLoads.find((d) => d.elementId === elem.id);
-      const wy = dl?.wy ?? 0;
-
       // N, V2 and M3 all act in the member's local x-y plane, so the diagram
       // is drawn along local y, the same axis the analysis bends about.
       const R = rotationMatrix3x3(nodeI, nodeJ, elem.betaAngle);
       const localY = new THREE.Vector3(R.get(1, 0), R.get(1, 1), R.get(1, 2));
 
-      const points = getInternalForcesDistribution(L, endForces, wy, 20);
+      const points = getElementDiagram(forces.startForces, totalMemberLoad(distributedLoads, elem.id), L);
       allDistributions.push({ elementId: elem.id, points, start, end, localY });
     }
 

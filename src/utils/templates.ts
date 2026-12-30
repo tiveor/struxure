@@ -3,10 +3,10 @@ import type {
   StructuralNode,
   FrameElement,
   Material,
-  Section,
   Support,
   NodalLoad,
 } from '../core/types';
+import { librarySection } from '../data/aisc-sections';
 
 // ─── Template interface ──────────────────────────────────────────────
 
@@ -60,51 +60,21 @@ const pLoad = (id: string, nodeId: string, fy: number, fx = 0, fz = 0): NodalLoa
 
 // ─── Section definitions ─────────────────────────────────────────────
 
-const W12x26: Section = {
-  id: 'W12x26', name: 'W12x26',
-  A: 7.65, Ix: 204, Iy: 17.3, J: 0.3,
-  Sx: 33.4, Sy: 5.48, Zx: 37.2, Zy: 8.17,
-  rx: 5.17, ry: 1.51, d: 12.2, bf: 6.49, tf: 0.38, tw: 0.23,
-};
+const W12x26 = librarySection('W12x26');
 
-const W10x49: Section = {
-  id: 'W10x49', name: 'W10x49',
-  A: 14.4, Ix: 272, Iy: 93.4, J: 1.39,
-  Sx: 54.6, Sy: 18.7, Zx: 60.4, Zy: 28.3,
-  rx: 4.35, ry: 2.54, d: 10.0, bf: 10.0, tf: 0.56, tw: 0.34,
-};
+const W10x49 = librarySection('W10x49');
 
-const W14x22: Section = {
-  id: 'W14x22', name: 'W14x22',
-  A: 6.49, Ix: 199, Iy: 7.0, J: 0.208,
-  Sx: 29.0, Sy: 3.0, Zx: 33.2, Zy: 4.39,
-  rx: 5.54, ry: 1.04, d: 13.7, bf: 5.0, tf: 0.335, tw: 0.23,
-};
+const W14x22 = librarySection('W14x22');
 
-const HSS6x6: Section = {
-  id: 'HSS6x6x3/8', name: 'HSS6x6x3/8',
-  A: 7.58, Ix: 43.1, Iy: 43.1, J: 70.4,
-};
+const HSS6x6 = librarySection('HSS6x6x3/8');
 
-const HSS4x4: Section = {
-  id: 'HSS4x4x1/4', name: 'HSS4x4x1/4',
-  A: 3.37, Ix: 11.9, Iy: 11.9, J: 20,
-};
+const HSS4x4 = librarySection('HSS4x4x1/4');
 
-const HSS8x8: Section = {
-  id: 'HSS8x8x1/2', name: 'HSS8x8x1/2',
-  A: 13.5, Ix: 146, Iy: 146, J: 237,
-};
+const HSS8x8 = librarySection('HSS8x8x1/2');
 
-const HSS12x12: Section = {
-  id: 'HSS12x12x1/2', name: 'HSS12x12x1/2',
-  A: 20.4, Ix: 473, Iy: 473, J: 761,
-};
+const HSS12x12 = librarySection('HSS12x12x1/2');
 
-const HSS3x3: Section = {
-  id: 'HSS3x3x3/16', name: 'HSS3x3x3/16',
-  A: 1.89, Ix: 3.78, Iy: 3.78, J: 6.35,
-};
+const HSS3x3 = librarySection('HSS3x3x3/16');
 
 // ═══════════════════════════════════════════════════════════════════════
 // TEMPLATES

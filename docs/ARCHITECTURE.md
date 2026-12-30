@@ -114,10 +114,11 @@ added to both the flattening in `solver.worker.ts` and the rebuild in
 dispatches by `material.type`:
 
 - `'steel'` → `designSteelElement` from `src/design/aisc360/index.ts`,
-  which runs `tension.ts`, `compression.ts`, `flexure.ts`, and combines the
-  axial and flexural ratios via `combined.ts` (P-M interaction). The runner
-  passes the governing tension and the governing compression over both ends
-  separately. Element end forces are the forces the nodes exert on the
+  which runs `tension.ts`, `compression.ts`, `flexure.ts`, `shear.ts`, and
+  combines the axial and flexural ratios via `combined.ts` (P-M interaction).
+  The runner takes the governing forces along the member from
+  `criticalSectionForces` (`src/core/internal-forces-distribution.ts`): both
+  ends plus the points of zero shear. Element end forces are the forces the nodes exert on the
   element, so the internal axial force (positive = tension) is
   `-startForces[0]` at node I and `endForces[0]` at node J.
 - `'concrete'` → `designConcreteElement` from `src/design/aci318/index.ts`,
@@ -134,12 +135,6 @@ without reinforcement)
 also carries `indicative: { reason }`, which the results panel, heatmap legend
 and PDF report mark with a † (`src/design/indicative.ts`). These results feed `src/store/results-store.ts` as `designResults`, which the
 viewport heatmap and the PDF report both consume.
-
-Note: as of this writing, `src/design/aisc360/` and `src/design/aci318/`
-have no dedicated validation tests under a `__tests__/` directory — unlike
-`src/core/`, which does (`src/core/__tests__/solver.test.ts` and others).
-Any new design-check work is a good opportunity to add the validation test
-described in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## State
 

@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import type { Material, Section } from '../../core/types';
 import { checkTension } from '../aisc360/tension';
 import { checkCompression } from '../aisc360/compression';
-import { checkFlexure, iShapeSlenderness, NONCOMPACT_WEB_REASON } from '../aisc360/flexure';
+import { checkFlexure, checkFlexureWeak, ltbProperties, iShapeSlenderness, NONCOMPACT_WEB_REASON, UNCLASSIFIED_SHAPE_REASON } from '../aisc360/flexure';
+import { checkShear, SHEAR_AREA_REASON } from '../aisc360/shear';
+import { AISC_SECTIONS, aiscToSection, librarySection } from '../../data/aisc-sections';
 import { EURO_SECTIONS, euroToSection } from '../../data/euro-sections';
 import { checkCombined } from '../aisc360/combined';
 import { designSteelElement } from '../aisc360';
@@ -263,7 +265,7 @@ describe('AISC 360-16 F3 — I-shapes with noncompact or slender flanges', () =>
     const hss: Section = {
       id: 'H', name: 'HSS6x4x3/8', shape: 'HSS',
       A: 6.18, Ix: 26.3, Iy: 13.7, J: 30.2,
-      Sx: 8.76, Zx: 10.9, ry: 1.49, d: 6, bf: 4, tf: 0.1, tw: 0.1,
+      Sx: 8.76, Zx: 10.9, ry: 1.49, d: 6, bf: 4, tf: 0.349, tw: 0.349,
     };
     expect(checkFlexure(0, A992, hss, 12).phiMn).toBeCloseTo(0.9 * 50 * 10.9, 6);
   });
@@ -327,5 +329,149 @@ describe('AISC 360 — element result', () => {
     // Only a noncompact or slender web (F4/F5, not implemented) flags it.
     expect(designSteelElement('S1', 50, 0, 1200, A992, W12x26, 144).indicative).toBeUndefined();
     expect(designSteelElement('S2', 0, 50, 1200, A992, W12x26, 144).indicative).toBeUndefined();
+  });
+});
+
+describe('AISC 360-16 F2 — lateral-torsional buckling', () => {
+  // AISC Manual (15th ed.) Table 3-2, Fy = 50 ksi:
+  //   W18x50: Lp = 5.83 ft, Lr = 16.9 ft, phi*Mrx = 233 kip-ft
+  //   W12x26: Lp = 5.33 ft, Lr = 14.9 ft
+  it.each([
+    [W18x50, 5.83, 16.9],
+    [W12x26, 5.33, 14.9],
+  ])('matches the tabulated Lp and Lr', (section, lp, lr) => {
+    const { Lp, Lr } = ltbProperties(section, 29000, 50, section.Sx!, section.d!);
+    expect(Lp / 12).toBeCloseTo(lp, 1);
+    expect(Math.abs(Lr / 12 - lr)).toBeLessThan(0.1);
+  });
+
+  it('gives phi*0.7*Fy*Sx = 233 kip-ft at Lr, from both sides', () => {
+    const { Lr } = ltbProperties(W18x50, 29000, 50, 88.9, 17.99);
+    expect(checkFlexure(0, A992, W18x50, Lr * 0.9999).phiMn / 12).toBeCloseTo(233.4, 0);
+    // The elastic branch must meet the inelastic one there.
+    expect(checkFlexure(0, A992, W18x50, Lr * 1.0001).phiMn / 12).toBeCloseTo(233.4, 0);
+  });
+
+  it('interpolates between Lp and Lr (Eq. F2-2)', () => {
+    // Lb = 10 ft: Mn = 5050 - (5050 - 3111.5)(120 - 69.93)/(203.6 - 69.93)
+    //           = 4323.9 kip-in, phi*Mn = 3891.5 kip-in = 324.3 kip-ft
+    expect(checkFlexure(0, A992, W18x50, 120).phiMn / 12).toBeCloseTo(324.3, 0);
+  });
+
+  it('includes the torsion term beyond Lr (Eq. F2-4)', () => {
+    // Lb = 20 ft, ho = 17.42, rts^2 = 40.1 * 17.42 / (2 * 88.9) = 3.929
+    //   (Lb/rts)^2 = 57600 / 3.929 = 14661
+    //   Jc/(Sx ho) = 1.24 / (88.9 * 17.42) = 8.007e-4
+    //   Fcr = pi^2 * 29000 / 14661 * sqrt(1 + 0.078 * 8.007e-4 * 14661)
+    //       = 19.52 * 1.384 = 27.02 ksi
+    //   phi*Mn = 0.9 * 27.02 * 88.9 = 2162 kip-in = 180.2 kip-ft
+    expect(checkFlexure(0, A992, W18x50, 240).phiMn / 12).toBeCloseTo(180.2, 0);
+  });
+});
+
+describe('AISC 360-16 F6 — weak-axis flexure', () => {
+  it('reaches phi*Fy*Zy for a compact flange', () => {
+    // W12x26: Fy*Zy = 408.5 < 1.6*Fy*Sy = 438.4, phi*Mn = 367.7 kip-in
+    expect(checkFlexureWeak(0, A992, W12x26).phiMn).toBeCloseTo(0.9 * 50 * 8.17, 6);
+  });
+
+  it('reduces the capacity of a noncompact flange (Eq. F6-2)', () => {
+    // W14x90: lambda = 14.5/1.42 = 10.211, Mp = 50*75.6 = 3780,
+    //   0.7*Fy*Sy = 35*49.9 = 1746.5
+    //   Mn = 3780 - 2033.5*(10.211 - 9.152)/(24.083 - 9.152) = 3635.8
+    const W14x90: Section = {
+      id: 'W14x90', name: 'W14x90', shape: 'I',
+      A: 26.5, Ix: 999, Iy: 362, J: 4.06, Sx: 143, Sy: 49.9, Zx: 157, Zy: 75.6,
+      rx: 6.14, ry: 3.70, d: 14.0, bf: 14.5, tf: 0.710, tw: 0.440,
+    };
+    expect(checkFlexureWeak(0, A992, W14x90).phiMn).toBeCloseTo(0.9 * 3635.8, 0);
+  });
+});
+
+describe('AISC 360-16 F7 — rectangular HSS', () => {
+  const hss10x6 = librarySection('HSS10x6x3/8');
+  const hss8x8 = librarySection('HSS8x8x1/2');
+
+  it('gives phi*Fy*Zx for a compact tube, and Zy about the weak axis', () => {
+    expect(checkFlexure(0, A992, hss10x6, 12).phiMn).toBeCloseTo(0.9 * 50 * 33.76, 6);
+    expect(checkFlexureWeak(0, A992, hss10x6).phiMn).toBeCloseTo(0.9 * 50 * 23.71, 6);
+  });
+
+  it('has no lateral-torsional buckling for a square tube', () => {
+    expect(checkFlexure(0, A992, hss8x8, 1200).phiMn).toBeCloseTo(0.9 * 50 * 37.47, 6);
+  });
+
+  it('applies Eq. F7-10 to a long rectangular tube', () => {
+    // HSS10x6x3/8: sqrt(J*A) = sqrt(138.6*10.37) = 37.91, Mp = 50*33.76 = 1688
+    //   Lp = 0.13*29000*2.439*37.91/1688 = 206.5 in
+    //   Lr = 2*29000*2.439*37.91/(0.7*50*27.33) = 5606 in
+    //   Lb = 480: Mn = 1688 - (1688 - 956.6)(480 - 206.5)/(5606 - 206.5) = 1651.0
+    expect(checkFlexure(0, A992, hss10x6, 480).phiMn).toBeCloseTo(0.9 * 1651.0, 0);
+  });
+
+  it('reduces a noncompact flange (Eq. F7-2)', () => {
+    // 8x8 with t = 0.25: b/t = (8 - 0.75)/0.25 = 29, between 1.12 sqrt(E/Fy)
+    // = 26.97 and 1.40 sqrt(E/Fy) = 33.72. Mp = 1080, Fy*S = 925:
+    //   Mn = 1080 - 155*(3.57*29/24.083 - 4.0) = 1033.7
+    const thin: Section = { ...hss8x8, tf: 0.25, tw: 0.25, Zx: 21.6, Sx: 18.5 };
+    expect(checkFlexure(0, A992, thin, 12).phiMn).toBeCloseTo(0.9 * 1033.7, 0);
+  });
+});
+
+describe('AISC 360-16 F8 — round HSS and pipe', () => {
+  // 10 in tube, t = 0.1875: D/t = 53.3, above 0.07 E/Fy = 40.6.
+  //   Mn = (0.021*29000/53.33 + 50)*S = 61.42*S (Eq. F8-2), capped at Fy*Z
+  it('applies Eq. F8-2 to a noncompact wall', () => {
+    const pipe: Section = {
+      id: 'P', name: 'P10', shape: 'pipe',
+      A: 5.78, Ix: 69.6, Iy: 69.6, J: 139, Sx: 13.9, Zx: 18.05, d: 10, bf: 10, tw: 0.1875,
+    };
+    expect(checkFlexure(0, A992, pipe, 600).phiMn).toBeCloseTo(0.9 * 61.42 * 13.9, 0);
+  });
+});
+
+describe('AISC 360-16 Chapter G — shear', () => {
+  // AISC Manual (15th ed.) Table 3-2: phi_v*Vnx = 192 kips for W18x50 and
+  // 84.2 kips for W12x26, both with phi_v = 1.00 (h/tw <= 2.24 sqrt(E/Fy)).
+  it('matches the tabulated web shear strengths', () => {
+    expect(checkShear(0, 0, A992, W18x50).phiVny).toBeCloseTo(192, 0);
+    expect(checkShear(0, 0, A992, W12x26).phiVny).toBeCloseTo(84.2, 1);
+  });
+
+  it('uses both flanges about the weak axis (G6)', () => {
+    // 0.9*0.6*50*2*6.49*0.38 = 133.2 kips, Cv2 = 1
+    expect(checkShear(0, 0, A992, W12x26).phiVnz).toBeCloseTo(133.2, 1);
+  });
+
+  it('uses two webs of h = H - 3t for HSS (G4)', () => {
+    // HSS10x6x3/8: h = 8.953, 0.9*0.6*50*2*8.953*0.349 = 168.7 kips
+    expect(checkShear(0, 0, A992, librarySection('HSS10x6x3/8')).phiVny).toBeCloseTo(168.7, 1);
+  });
+
+  it('reduces a slender web (Eq. G2-4)', () => {
+    // d = 50, tf = 1, tw = 0.4: h/tw = 120 > 1.10 sqrt(5.34 E/Fy) = 61.22,
+    // Cv1 = 0.5102, phi = 0.9: 0.9*0.6*50*20*0.5102 = 275.5 kips
+    const girder: Section = {
+      id: 'D', name: 'G', shape: 'I', A: 40, Ix: 20000, Iy: 500, J: 5, d: 50, bf: 14, tf: 1, tw: 0.4,
+    };
+    expect(checkShear(0, 0, A992, girder).phiVny).toBeCloseTo(275.5, 0);
+  });
+
+  it('says so when the section has no shear area', () => {
+    const bare: Section = { id: 'X', name: 'Custom', A: 5, Ix: 50, Iy: 10, J: 1 };
+    expect(checkShear(10, 0, A992, bare).indicative?.reason).toBe(SHEAR_AREA_REASON);
+    expect(checkShear(0, 0, A992, bare).indicative).toBeUndefined();
+    expect(checkFlexure(10, A992, bare, 60).indicative?.reason).toBe(UNCLASSIFIED_SHAPE_REASON);
+  });
+});
+
+describe('AISC 360 — library coverage', () => {
+  it('checks every library section without an indicative flag', () => {
+    const all = [...AISC_SECTIONS.map(aiscToSection), ...EURO_SECTIONS.map(euroToSection)];
+    for (const s of all) {
+      const r = designSteelElement('E', 0, 10, 100, A992, s, 120, { momentY: 10, shearY: 5, shearZ: 5 });
+      expect(r.indicative, s.name).toBeUndefined();
+      expect(Number.isFinite(r.ratio) && r.ratio > 0, s.name).toBe(true);
+    }
   });
 });

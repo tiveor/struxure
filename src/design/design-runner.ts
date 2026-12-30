@@ -3,6 +3,7 @@ import type { DesignCheckResult } from './types';
 import { designSteelElement } from './aisc360';
 import { designConcreteElement } from './aci318';
 import { elementLength } from '../core/local-stiffness';
+import { criticalSectionForces, peakAbs, totalMemberLoad } from '../core/internal-forces-distribution';
 
 /**
  * Run design checks on all elements based on their material type.
@@ -27,33 +28,17 @@ export function runDesign(
 
     const L = elementLength(nodeI, nodeJ);
 
-    // Get maximum forces from both ends
-    const maxAxial = Math.max(
-      Math.abs(forces.startForces[0]),
-      Math.abs(forces.endForces[0])
-    );
-
-    // Element end forces are the forces each node exerts on the element, in
-    // local axes. The internal axial force (positive = tension) is therefore
-    // -startForces[0] at node I and +endForces[0] at node J; a compressed
-    // member has startForces[0] > 0 and endForces[0] < 0. An axial member load
-    // (wx) makes the axial force vary linearly along the member, so its
-    // extremes are at the ends and one end can be in tension while the other
-    // is in compression. Both are checked.
-    const axialI = -forces.startForces[0];
-    const axialJ = forces.endForces[0];
-    const maxTension = Math.max(0, axialI, axialJ);
-    const maxCompression = Math.max(0, -axialI, -axialJ);
-
-    const maxShear = Math.max(
-      Math.abs(forces.startForces[1]),
-      Math.abs(forces.endForces[1])
-    );
-
-    const maxMoment = Math.max(
-      Math.abs(forces.startForces[5]),
-      Math.abs(forces.endForces[5])
-    );
+    // Internal forces at both ends and at the points of zero shear in between,
+    // so the midspan moment of a member with a distributed load is checked too.
+    // N is positive in tension. An axial member load can leave one end in
+    // tension and the other in compression, so both are checked.
+    const load = totalMemberLoad(model.distributedLoads, elem.id);
+    const cuts = criticalSectionForces(forces.startForces, load, L);
+    const maxTension = Math.max(0, ...cuts.map((s) => s.N));
+    const maxCompression = Math.max(0, ...cuts.map((s) => -s.N));
+    const maxAxial = Math.max(maxTension, maxCompression);
+    const maxShear = peakAbs(cuts, 'Vy');
+    const maxMoment = peakAbs(cuts, 'Mz');
 
     if (material.type === 'steel') {
       const result = designSteelElement(
@@ -63,18 +48,14 @@ export function runDesign(
         maxMoment,
         material,
         section,
-        L
+        L,
+        { momentY: peakAbs(cuts, 'My'), shearY: maxShear, shearZ: peakAbs(cuts, 'Vz') }
       );
       designResults.push(result);
     } else if (material.type === 'concrete') {
-      // Statically consistent (P, Mz, My) pairs at each end for the
-      // reinforced column check. The element end forces are the forces the
-      // nodes exert on the element in local axes, so a compressed member has
-      // startForces[0] > 0 and endForces[0] < 0.
-      const columnDemands = [
-        { P: forces.startForces[0], Mx: forces.startForces[5], My: forces.startForces[4] },
-        { P: -forces.endForces[0], Mx: forces.endForces[5], My: forces.endForces[4] },
-      ];
+      // Statically consistent (P, Mz, My) sets at each critical section for the
+      // reinforced column check, P positive in compression.
+      const columnDemands = cuts.map((s) => ({ P: -s.N, Mx: s.Mz, My: s.My }));
       const result = designConcreteElement(
         elem.id,
         maxAxial,

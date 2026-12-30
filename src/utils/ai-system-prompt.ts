@@ -2,16 +2,12 @@ import type { Section, StructuralModel } from '../core/types';
 import { INTERNAL_UNIT_TAG, convertModel, tagModel, unitTagForSystem } from './model-units';
 import type { ModelUnitTag } from './model-units';
 import type { UnitSystem } from './units';
+import { librarySection } from '../data/aisc-sections';
 
 // ─── Unit-dependent parts ───────────────────────────────────────────
 
 /** Common W and HSS sections, in internal units (AISC Manual Table 1-1). */
-const COMMON_SECTIONS: Section[] = [
-  { id: 'W12x26', name: 'W12x26', A: 7.65, Ix: 204, Iy: 17.3, J: 0.3, Sx: 33.4, Sy: 5.48, Zx: 37.2, Zy: 8.17, rx: 5.17, ry: 1.51, d: 12.2, bf: 6.49, tf: 0.38, tw: 0.23 },
-  { id: 'W14x22', name: 'W14x22', A: 6.49, Ix: 199, Iy: 7.0, J: 0.208, Sx: 29.0, Sy: 3.0, Zx: 33.2, Zy: 4.39, rx: 5.54, ry: 1.04, d: 13.7, bf: 5.0, tf: 0.335, tw: 0.23 },
-  { id: 'W10x49', name: 'W10x49', A: 14.4, Ix: 272, Iy: 93.4, J: 1.39, Sx: 54.6, Sy: 18.7, Zx: 60.4, Zy: 28.3, rx: 4.35, ry: 2.54, d: 10.0, bf: 10.0, tf: 0.56, tw: 0.34 },
-  { id: 'HSS6x6x3/8', name: 'HSS6x6x3/8', A: 7.58, Ix: 43.1, Iy: 43.1, J: 70.4 },
-];
+const COMMON_SECTIONS: Section[] = ['W12x26', 'W14x22', 'W10x49', 'HSS6x6x3/8'].map(librarySection);
 
 /** Converts the sections to a tag and rounds to 4 significant digits. */
 function sectionsIn(units: ModelUnitTag): Section[] {

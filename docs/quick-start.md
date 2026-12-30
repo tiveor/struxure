@@ -175,7 +175,8 @@ sizes and counts are plain numbers in every tag.
 |------------|---------|--------------------------------------|
 | Tension    | D       | Yielding of gross section            |
 | Compression| E       | Flexural buckling (Euler)            |
-| Flexure    | F       | Yielding + lateral-torsional buckling + flange local buckling (I-shapes)|
+| Flexure    | F       | Both axes: yielding, lateral-torsional and local buckling (I-shapes, HSS, pipe) |
+| Shear      | G       | Web and flange shear strength        |
 | Combined   | H       | P-M interaction (Eq. H1-1a/b)        |
 
 ### Concrete (ACI 318)

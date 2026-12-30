@@ -1,7 +1,13 @@
 import type { AnalysisResults } from '../../core/types';
 import type { DesignCheckResult } from '../../design/types';
+import { criticalSectionForces, peakAbs, type MemberLoad } from '../../core/internal-forces-distribution';
 
-/** Compute heatmap value for an element based on the selected variable */
+const NO_LOAD: MemberLoad = { wx: 0, wy: 0, wz: 0 };
+
+/**
+ * Compute heatmap value for an element based on the selected variable. The
+ * stresses use the peak forces along the member, which need its load and length.
+ */
 export function getElementHeatmapValue(
   elementId: string,
   variable: string,
@@ -11,6 +17,8 @@ export function getElementHeatmapValue(
   nodeJ: string,
   sectionA: number,
   sectionSx: number,
+  load: MemberLoad = NO_LOAD,
+  length: number = 0,
 ): number | null {
   if (!analysisResults) return null;
 
@@ -30,18 +38,16 @@ export function getElementHeatmapValue(
     case 'axial_stress': {
       const forces = analysisResults.elementForces.get(elementId);
       if (!forces || sectionA === 0) return null;
-      const N = Math.abs(forces.startForces[0]);
-      return N / sectionA;
+      return peakAbs(criticalSectionForces(forces.startForces, load, length), 'N') / sectionA;
     }
     case 'combined_stress': {
       const forces = analysisResults.elementForces.get(elementId);
       if (!forces || sectionA === 0) return null;
-      const N = Math.abs(forces.startForces[0]);
-      // Local z is the strong axis (Ix in the stiffness matrix), so M3 is index 5.
-      const M = Math.abs(forces.startForces[5]);
-      const axial = N / sectionA;
-      const bending = sectionSx > 0 ? M / sectionSx : 0;
-      return axial + bending;
+      // Local z is the strong axis (Ix in the stiffness matrix), so Mz goes with Sx.
+      const stresses = criticalSectionForces(forces.startForces, load, length).map(
+        (s) => Math.abs(s.N) / sectionA + (sectionSx > 0 ? Math.abs(s.Mz) / sectionSx : 0),
+      );
+      return Math.max(...stresses);
     }
     default:
       return null;

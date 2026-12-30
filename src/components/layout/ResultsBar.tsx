@@ -4,6 +4,8 @@ import { useModelStore } from '../../store/model-store';
 import { useUIStore } from '../../store/ui-store';
 import { unitLabel, toDisplay } from '../../utils/units';
 import { exportResultsCSV } from '../../utils/export';
+import { elementLength } from '../../core/local-stiffness';
+import { criticalSectionForces, peakAbs, totalMemberLoad } from '../../core/internal-forces-distribution';
 import { track } from '../../utils/analytics';
 
 type ResultTab = 'shear' | 'moment' | 'deflection';
@@ -13,6 +15,7 @@ export function ResultsBar() {
   const isAnalyzed = useResultsStore((s) => s.isAnalyzed);
   const elements = useModelStore((s) => s.elements);
   const nodes = useModelStore((s) => s.nodes);
+  const distributedLoads = useModelStore((s) => s.distributedLoads);
   const getModel = useModelStore((s) => s.getModel);
   const unitSystem = useUIStore((s) => s.unitSystem);
   const modelName = useUIStore((s) => s.modelName);
@@ -20,15 +23,21 @@ export function ResultsBar() {
 
   if (!isAnalyzed || !analysisResults) return null;
 
-  // Compute per-element shear and moment values
+  // Peak shear and moment along each element, not only at its first node
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const shearValues: { id: string; value: number }[] = [];
   const momentValues: { id: string; value: number }[] = [];
 
   elements.forEach((elem) => {
     const f = analysisResults.elementForces.get(elem.id);
-    if (!f) return;
-    shearValues.push({ id: elem.id, value: Math.abs(f.startForces[1]) });
-    momentValues.push({ id: elem.id, value: Math.abs(f.startForces[5]) });
+    const nodeI = nodeMap.get(elem.nodeI);
+    const nodeJ = nodeMap.get(elem.nodeJ);
+    if (!f || !nodeI || !nodeJ) return;
+    const cuts = criticalSectionForces(
+      f.startForces, totalMemberLoad(distributedLoads, elem.id), elementLength(nodeI, nodeJ),
+    );
+    shearValues.push({ id: elem.id, value: peakAbs(cuts, 'Vy') });
+    momentValues.push({ id: elem.id, value: peakAbs(cuts, 'Mz') });
   });
 
   // Compute per-node deflection (resultant displacement)

@@ -157,3 +157,42 @@ describe('aiscToSection', () => {
     expect(section.tw).toBe(0.349);
   });
 });
+
+describe('properties agree with the dimensions of the section', () => {
+  // Independent of the table: three rectangles, without the root fillets. The
+  // fillets make the real A, I and Z slightly larger, never smaller, so a
+  // tabulated value outside these bounds is a transcription error. W40x297
+  // and W21x68 had one each.
+  it.each(AISC_SECTIONS.filter((s) => s.type === 'W').map((s) => [s.name, s] as const))('%s', (_, s) => {
+    const { d, bf, tf, tw } = s;
+    const h = d - 2 * tf;
+    const plates = {
+      A: 2 * bf * tf + h * tw,
+      Ix: (bf * d ** 3 - (bf - tw) * h ** 3) / 12,
+      Iy: (2 * tf * bf ** 3 + h * tw ** 3) / 12,
+      Zx: bf * tf * (d - tf) + (tw * h * h) / 4,
+      Zy: (bf * bf * tf) / 2 + (h * tw * tw) / 4,
+    };
+    for (const key of ['A', 'Ix', 'Iy', 'Zx', 'Zy'] as const) {
+      expect(s[key] / plates[key], key).toBeGreaterThan(0.975);
+      expect(s[key] / plates[key], key).toBeLessThan(1.075);
+    }
+    expect(s.Sx / (s.Ix / (d / 2))).toBeCloseTo(1, 1);
+    expect(s.Sy / (s.Iy / (bf / 2))).toBeCloseTo(1, 1);
+    expect(s.rx / Math.sqrt(s.Ix / s.A)).toBeCloseTo(1, 1);
+    expect(s.ry / Math.sqrt(s.Iy / s.A)).toBeCloseTo(1, 1);
+  });
+
+  // AISC Manual Table 1-12, square HSS.
+  it.each([
+    ['HSS12x12x1/2', { A: 20.9, Ix: 457, Sx: 76.2, Zx: 89.6, J: 728 }],
+    ['HSS8x8x1/2', { A: 13.5, Ix: 125, Sx: 31.2, Zx: 37.5, J: 204 }],
+    ['HSS6x6x3/8', { A: 7.58, Ix: 39.5, Sx: 13.2, Zx: 15.8, J: 64.6 }],
+    ['HSS4x4x1/4', { A: 3.37, Ix: 7.80, Sx: 3.90, Zx: 4.69, J: 12.8 }],
+  ])('%s matches the Manual to within 1%%', (name, expected) => {
+    const s = AISC_SECTIONS.find((x) => x.name === name)!;
+    for (const [key, value] of Object.entries(expected)) {
+      expect(Math.abs(s[key as 'A'] / value - 1), key).toBeLessThan(0.01);
+    }
+  });
+});

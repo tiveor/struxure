@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useResultsStore } from './results-store';
+import { librarySection } from '../data/aisc-sections';
 import type {
   StructuralNode,
   Material,
@@ -93,24 +94,7 @@ const defaultConcrete: Material = {
 };
 
 // Default section
-const defaultSection: Section = {
-  id: 'W12x26',
-  name: 'W12x26',
-  A: 7.65,
-  Ix: 204,
-  Iy: 17.3,
-  J: 0.3,
-  Sx: 33.4,
-  Sy: 5.48,
-  Zx: 37.2,
-  Zy: 8.17,
-  rx: 5.17,
-  ry: 1.51,
-  d: 12.2,
-  bf: 6.49,
-  tf: 0.38,
-  tw: 0.23,
-};
+const defaultSection: Section = librarySection('W12x26');
 
 export const useModelStore = create<ModelState>((set, get) => ({
   nodes: [],
