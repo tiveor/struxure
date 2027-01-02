@@ -24,11 +24,5 @@ updates:
         dependency-type: development
         patterns: ['eslint*', '@eslint/*', 'typescript-eslint', 'vitest', 'vite', '@vitejs/*']
 
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: monthly
-    cooldown:
-      default-days: 7
-    commit-message:
-      prefix: ci
+  # No github-actions entry: the workflows are disabled. Add it back if they are
+  # enabled again.
